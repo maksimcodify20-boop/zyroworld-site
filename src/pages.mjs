@@ -33,16 +33,18 @@ function sectionHead(kicker, title, text = '', center = true) {
   </div>`;
 }
 
-function copyField(value, label, kind) {
+// Поле со значением и кнопкой копирования.
+// toast — текст уведомления после копирования, btnText — подпись кнопки.
+function copyField({ value, label, btnText = 'Копировать', toast = 'Скопировано!', emptyText = 'Адрес ещё не опубликован', mono = true }) {
   if (!value) {
     return `<div class="ip-field is-empty">
-      <code>Адрес ещё не опубликован</code>
-      <button class="btn btn-sm btn-ghost" type="button" disabled title="Владелец ещё не указал ${label}">${icon('copy')}<span>Копировать</span></button>
+      <code>${esc(emptyText)}</code>
+      <button class="btn btn-sm btn-ghost copy-btn" type="button" disabled title="${esc(emptyText)}">${icon('copy')}<span>${esc(btnText)}</span></button>
     </div>`;
   }
-  return `<div class="ip-field">
+  return `<div class="ip-field${mono ? '' : ' is-text'}">
     <code data-copy-source>${esc(value)}</code>
-    <button class="btn btn-sm btn-primary" type="button" data-copy="${esc(value)}" data-copy-label="${esc(label)}" aria-label="Скопировать ${esc(label)}">${icon('copy')}<span>Копировать</span></button>
+    <button class="btn btn-sm btn-primary copy-btn" type="button" data-copy="${esc(value)}" data-copy-label="${esc(label)}" data-copy-toast="${esc(toast)}" aria-label="${esc(btnText)}: ${esc(value)}">${icon('copy', 'ic ic-copy')}${icon('check', 'ic ic-done')}<span>${esc(btnText)}</span></button>
   </div>`;
 }
 
@@ -53,6 +55,9 @@ function serverState(kind) {
   </div>`;
 }
 
+// Полный адрес Java для копирования: адрес или адрес:порт, если порт известен
+export const javaFull = () => servers.java.port ? `${servers.java.address}:${servers.java.port}` : servers.java.address;
+
 export function connectCards() {
   const j = servers.java, b = servers.bedrock;
   return `
@@ -62,39 +67,45 @@ export function connectCards() {
       <div class="connect-icon">${pixelIcon('crossplay')}</div>
       <div>
         <p class="pixel-label">JAVA EDITION</p>
-        <h3>ПК: Windows, macOS, Linux</h3>
+        <h3>${esc(j.name)}</h3>
+        <p class="connect-sub">ПК: Windows, macOS, Linux</p>
       </div>
       <span class="chip chip-turq">v${esc(j.version)}</span>
     </div>
     ${serverState('java')}
     <dl class="connect-list">
-      <div><dt>Адрес сервера</dt><dd>${copyField(j.address, 'адрес Java', 'java')}</dd></div>
+      <div><dt>IP сервера</dt><dd>${copyField({ value: javaFull(), label: 'IP Java', btnText: 'Скопировать IP', toast: 'IP скопирован!' })}</dd></div>
+      <div><dt>Порт</dt><dd>${copyField({ value: j.port ? String(j.port) : '', label: 'порт Java', btnText: 'Скопировать порт', toast: 'Порт скопирован!', emptyText: 'Порт будет указан позже' })}</dd></div>
       <div class="connect-meta"><dt>Версия</dt><dd>${esc(j.version)}</dd><dt>Ядро</dt><dd>${site.core}</dd></div>
     </dl>
     <ol class="steps">
       <li>Запусти Minecraft Java Edition <b>${esc(j.version)}</b></li>
       <li>«Сетевая игра» → «Добавить сервер»</li>
-      <li>Вставь адрес и нажми «Готово»</li>
+      <li>Вставь IP в поле «Адрес сервера» и нажми «Готово»</li>
     </ol>
   </article>
-  <article class="connect-card card-glow reveal" data-server="bedrock">
+  <article class="connect-card card-glow card-violet reveal" data-server="bedrock" style="--d:90ms">
     <div class="connect-top">
       <div class="connect-icon">${pixelIcon('teleport')}</div>
       <div>
         <p class="pixel-label">BEDROCK EDITION</p>
-        <h3>Телефоны, консоли, Windows</h3>
+        <h3>${esc(b.name)}</h3>
+        <p class="connect-sub">Телефоны, консоли, Windows</p>
       </div>
-      <span class="chip chip-violet">Bedrock</span>
+      <span class="chip chip-violet">${esc(b.protocol || 'Bedrock')}</span>
     </div>
     ${serverState('bedrock')}
     <dl class="connect-list">
-      <div><dt>Адрес сервера</dt><dd>${copyField(b.address, 'адрес Bedrock', 'bedrock')}</dd></div>
-      <div><dt>Порт</dt><dd>${b.port ? copyField(String(b.port), 'порт Bedrock', 'port') : `<div class="ip-field is-empty"><code>Порт ещё не опубликован</code></div>`}</dd></div>
+      <div><dt>Адрес сервера</dt><dd>${copyField({ value: b.address, label: 'адрес Bedrock', btnText: 'Скопировать адрес', toast: 'IP скопирован!' })}</dd></div>
+      <div class="connect-two">
+        <div><dt>Порт</dt><dd>${copyField({ value: b.port ? String(b.port) : '', label: 'порт Bedrock', btnText: 'Скопировать порт', toast: 'Порт скопирован!', emptyText: 'Порт ещё не опубликован' })}</dd></div>
+        <div><dt>Протокол</dt><dd><div class="ip-field is-static"><code>${esc(b.protocol || '—')}</code></div></dd></div>
+      </div>
     </dl>
     <ol class="steps">
       <li>Открой Minecraft Bedrock</li>
       <li>«Играть» → «Серверы» → «Добавить сервер»</li>
-      <li>Укажи адрес и порт, сохрани и подключись</li>
+      <li>Вставь адрес и порт, сохрани и подключись</li>
     </ol>
   </article>
 </div>`;
@@ -172,7 +183,12 @@ const home = {
         <a class="btn btn-telegram btn-lg" ${ext(links.telegram)}>${brand.telegram}Telegram</a>
       </div>
       <div class="hero-status" data-hero-status>
-        ${serverState('java')}
+        <div class="hero-ip">
+          <span class="hero-ip-label">IP Java</span>
+          <code>${esc(javaFull())}</code>
+          <button class="btn btn-sm btn-primary copy-btn" type="button" data-copy="${esc(javaFull())}" data-copy-label="IP Java" data-copy-toast="IP скопирован!" aria-label="Скопировать IP: ${esc(javaFull())}">${icon('copy', 'ic ic-copy')}${icon('check', 'ic ic-done')}<span>Скопировать IP</span></button>
+        </div>
+        <a class="hero-ip-more" href="#play">Bedrock, порт и инструкция ${icon('arrow')}</a>
       </div>
     </div>
   </div>
@@ -189,7 +205,7 @@ const home = {
 
 <section class="section" id="play">
   <div class="container">
-    ${sectionHead('Подключение', 'Заходи на сервер за минуту', 'Выбери своё издание Minecraft, скопируй адрес и подключайся. Статус сервера проверяется в реальном времени.')}
+    ${sectionHead('Подключение', 'Как зайти на сервер', 'Выбери своё издание Minecraft, скопируй IP одним нажатием и подключайся.')}
     ${connectCards()}
   </div>
 </section>
@@ -437,7 +453,7 @@ ${pageHero('Мониторинг', 'Статус сервера', 'Провер�
         <header>
           <div class="connect-icon">${pixelIcon(k === 'java' ? 'crossplay' : 'teleport')}</div>
           <div><p class="pixel-label">${k === 'java' ? 'JAVA EDITION' : 'BEDROCK EDITION'}</p>
-          <h2 data-detail-address>${esc(k === 'java' ? servers.java.address || 'Адрес не опубликован' : (servers.bedrock.address ? servers.bedrock.address + (servers.bedrock.port ? ':' + servers.bedrock.port : '') : 'Адрес не опубликован'))}</h2></div>
+          <h2 data-detail-address>${esc(k === 'java' ? javaFull() || 'Адрес не опубликован' : (servers.bedrock.address ? servers.bedrock.address + (servers.bedrock.port ? ':' + servers.bedrock.port : '') : 'Адрес не опубликован'))}</h2></div>
         </header>
         ${serverState(k)}
         <dl class="stat-grid">
