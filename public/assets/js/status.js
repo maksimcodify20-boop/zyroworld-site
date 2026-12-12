@@ -11,11 +11,9 @@
     var s = CFG.servers[kind] || {};
     var addr = (s.address || '').trim();
     if (!addr) return null;
-    if (kind === 'bedrock') {
-      var full = s.port ? addr + ':' + s.port : addr;
-      return 'https://api.mcsrvstat.us/bedrock/3/' + encodeURIComponent(full);
-    }
-    return 'https://api.mcsrvstat.us/3/' + encodeURIComponent(addr);
+    var host = encodeURIComponent(addr) + (s.port ? ':' + Number(s.port) : '');
+    if (kind === 'bedrock') return 'https://api.mcsrvstat.us/bedrock/3/' + host;
+    return 'https://api.mcsrvstat.us/3/' + host;
   }
 
   function readCache(kind) {
@@ -31,8 +29,11 @@
   }
 
   function query(kind, force) {
+    var s = CFG.servers[kind] || {};
+    if (!(s.address || '').trim()) return Promise.resolve({ state: 'unset' });
+    // Java через туннель без известного порта не проверяем: результат был бы недостоверным
+    if (kind === 'java' && !s.port) return Promise.resolve({ state: 'noport' });
     var url = endpoint(kind);
-    if (!url) return Promise.resolve({ state: 'unset' });
     if (!force) { var cached = readCache(kind); if (cached) return Promise.resolve(cached); }
     var ctrl = 'AbortController' in window ? new AbortController() : null;
     var timer = ctrl && setTimeout(function () { ctrl.abort(); }, 12000);
@@ -51,6 +52,7 @@
     online: 'Онлайн',
     offline: 'Оффлайн',
     unset: 'Адрес сервера ещё не опубликован',
+    noport: 'Статус Java появится после указания порта',
     error: 'Не удалось проверить статус',
     loading: 'Проверяем статус…',
   };
@@ -79,8 +81,9 @@
     var set = function (key, val) { var n = card.querySelector('[data-detail="' + key + '"]'); if (n) n.textContent = val; };
     set('players', res.state === 'online' ? playersText(d) : '—');
     set('version', d.version || (res.state === 'unset' ? 'Не опубликован' : '—'));
+    var unchecked = res.state === 'unset' || res.state === 'noport';
     set('software', d.software || '—');
-    set('checked', res.state === 'unset' ? 'Не выполнялась' : timeText(res.checked));
+    set('checked', unchecked ? 'Не выполнялась' : timeText(res.checked));
 
     var motd = card.querySelector('[data-detail="motd"]');
     if (motd) {
@@ -102,14 +105,15 @@
   function renderPill(results) {
     var pill = document.querySelector('[data-status-pill]');
     if (!pill) return;
-    var main = results.java.state !== 'unset' ? results.java : results.bedrock;
+    var checkable = function (r) { return r.state !== 'unset' && r.state !== 'noport'; };
+    var main = checkable(results.java) ? results.java : results.bedrock;
     var dot = pill.querySelector('[data-status-dot]');
     var text = pill.querySelector('[data-status-pill-text]');
     dot.className = 'dot' + (main.state === 'online' ? ' is-online' : main.state === 'offline' ? ' is-offline' : '');
     if (main.state === 'online') text.textContent = 'Онлайн · ' + (main.data.players ? main.data.players.online : 0);
     else if (main.state === 'offline') text.textContent = 'Оффлайн';
     else text.textContent = 'Статус';
-    pill.title = main.state === 'unset' ? 'Адрес сервера ещё не опубликован' : 'Статус сервера: ' + TEXT[main.state];
+    pill.title = checkable(main) ? 'Статус сервера: ' + TEXT[main.state] : TEXT[main.state];
   }
 
   function refresh(force) {

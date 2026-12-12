@@ -6,6 +6,7 @@ export const INLINE_HEAD_SCRIPT = "document.documentElement.classList.add('js');
 
 export const NAV = [
   { path: '/', label: 'Главная' },
+  { path: '/#play', label: 'Как зайти' },
   { path: '/news', label: 'Новости' },
   { path: '/shop', label: 'Магазин' },
   { path: '/rules', label: 'Правила' },

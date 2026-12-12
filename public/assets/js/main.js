@@ -21,7 +21,7 @@
   if (burger) burger.addEventListener('click', function () { setMenu(!header.classList.contains('is-open')); });
   if (nav) nav.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
-  window.addEventListener('resize', function () { if (window.innerWidth > 1040) setMenu(false); });
+  window.addEventListener('resize', function () { if (window.innerWidth > 1200) setMenu(false); });
 
   // ── анимации появления ──
   var items = document.querySelectorAll('.reveal');
@@ -60,18 +60,35 @@
       return ok;
     }
   };
+  // эффект нажатия: «волна» от точки касания
+  function ripple(btn, e) {
+    var r = btn.getBoundingClientRect();
+    var wave = document.createElement('span');
+    wave.className = 'ripple';
+    var size = Math.max(r.width, r.height) * 1.6;
+    var x = (e.clientX || r.left + r.width / 2) - r.left - size / 2;
+    var y = (e.clientY || r.top + r.height / 2) - r.top - size / 2;
+    wave.style.cssText = 'width:' + size + 'px;height:' + size + 'px;left:' + x + 'px;top:' + y + 'px';
+    btn.appendChild(wave);
+    setTimeout(function () { wave.remove(); }, 650);
+  }
+
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-copy]');
-    if (!btn) return;
+    if (!btn || btn.disabled) return;
     var value = btn.getAttribute('data-copy');
     var label = btn.getAttribute('data-copy-label') || 'текст';
+    var toast = btn.getAttribute('data-copy-toast') || 'Скопировано!';
+    ripple(btn, e);
     window.zyroCopy(value).then(function (ok) {
       if (ok) {
-        window.zyroToast('Скопировано: ' + value);
+        window.zyroToast(toast);
         btn.classList.add('is-copied');
-        var span = btn.querySelector('span'); var prev = span && span.textContent;
-        if (span) span.textContent = 'Готово';
-        setTimeout(function () { btn.classList.remove('is-copied'); if (span) span.textContent = prev; }, 1800);
+        var span = btn.querySelector('span:not(.ripple)'); var prev = span && span.textContent;
+        if (span) span.textContent = 'Скопировано';
+        clearTimeout(btn._copyTimer);
+        btn._copyTimer = setTimeout(function () { btn.classList.remove('is-copied'); if (span) span.textContent = prev; }, 1800);
+        if (navigator.vibrate) { try { navigator.vibrate(15); } catch (err) { /* не поддерживается */ } }
       } else {
         window.zyroToast('Не удалось скопировать ' + label + ' — выдели и скопируй вручную');
       }

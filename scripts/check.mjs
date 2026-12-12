@@ -38,6 +38,23 @@ for (const [page, s] of Object.entries(html)) {
     if (file && hash) check(ids(html[target] || '').has(hash), `${page}: якорь ${attr}`);
   }
 }
+// Блок «Как зайти на сервер»: адреса берутся из src/site.config.mjs
+const { servers } = await import('../src/site.config.mjs');
+const home = html['/'] || '';
+check(home.includes('id="play"'), 'главная: блок #play');
+check(/<a href="\/#play"[^>]*>Как зайти<\/a>/.test(allHtml), 'навигация: ссылка «Как зайти»');
+check(home.includes(`data-copy="${servers.java.address}${servers.java.port ? ':' + servers.java.port : ''}"`), 'главная: копирование IP Java');
+check(home.includes(`data-copy="${servers.bedrock.address}"`), 'главная: копирование адреса Bedrock');
+if (servers.bedrock.port) check(home.includes(`data-copy="${servers.bedrock.port}"`), 'главная: копирование порта Bedrock');
+check(home.includes('Скопировать IP') && home.includes('Скопировать адрес') && home.includes('Скопировать порт'), 'главная: подписи кнопок');
+check(home.includes('data-copy-toast="IP скопирован!"'), 'главная: уведомление «IP скопирован!»');
+if (!servers.java.port) {
+  check(home.includes('Порт будет указан позже'), 'главная: поле порта Java ждёт заполнения');
+  check(!/data-copy="[^"]*tun\.ply\.gg:\d+"/.test(home.replace(`data-copy="${servers.bedrock.address}"`, '')), 'главная: Java-порт не выдуман');
+}
+const cfgJs = readFileSync(join(DIST, 'assets/js/config.js'), 'utf8');
+check(cfgJs.includes(servers.java.address) && cfgJs.includes(servers.bedrock.address), 'config.js: адреса для проверки статуса');
+
 const sitemap = readFileSync(join(DIST, 'sitemap.xml'), 'utf8');
 check((sitemap.match(/<loc>/g) || []).length === 8, 'sitemap: 8 адресов');
 
